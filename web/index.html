@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sculta Monitor · 实时建模监控</title>
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <div class="brand">SCULTA MONITOR<small>实时建模监控</small></div>
+        <span class="conn"><span class="dot" id="conn-dot"></span><span id="conn-text">连接中…</span></span>
+        <span class="pill" id="mon-status">—</span>
+        <button id="pause-btn" title="暂停/恢复文件采集（进程调用仍会被记录）">暂停</button>
+        <span class="spacer"></span>
+        <span class="pill">调用<b id="cnt-calls">0</b></span>
+        <span class="pill">进行中<b id="cnt-active">0</b></span>
+        <span class="pill">模型<b id="cnt-models">0</b></span>
+        <span class="pill">调用者<b id="cnt-callers">0</b></span>
+        <span class="pill">事件<b id="cnt-events">0</b></span>
+        <span class="pill" title="当前同时连着的监控端数量（浏览器 / GPUI 内嵌视图）">监控端<b id="cnt-ws">0</b></span>
+        <a class="pill" id="report-link" href="/api/report.md" target="_blank" rel="noopener" style="text-decoration: none">导出报告 ↗</a>
+      </header>
+      <main class="layout">
+        <aside class="left">
+          <div class="panel-title"><span>调用者</span><span id="callers-count" class="muted">0</span></div>
+          <div class="callers-scroll" id="callers-list"></div>
+        </aside>
+        <section class="center">
+          <div class="viewer-toolbar">
+            <select id="model-select" title="选择模型版本"></select>
+            <button id="prev-btn" title="上一个版本（←）">◀</button>
+            <button id="next-btn" title="下一个版本（→）">▶</button>
+            <button id="play-btn" title="按顺序回放该调用者的建模过程">▶ 回放</button>
+            <label title="新模型版本出现时自动切换 3D 视图"><input type="checkbox" id="follow-chk" checked /> 跟随最新</label>
+            <span class="spacer"></span>
+            <button id="reset-btn" title="重置相机视角">重置视角</button>
+            <button id="rot-btn" title="自动旋转">自动旋转</button>
+            <button id="shot-btn" title="保存当前 3D 画面为 PNG">截图</button>
+            <a id="glb-link" href="#" target="_blank" rel="noopener" title="下载当前模型原始文件">下载模型</a>
+          </div>
+          <div class="viewer-stage" id="stage">
+            <canvas id="view"></canvas>
+            <div class="hud" id="hud"></div>
+            <div class="hud-delta" id="hud-delta"></div>
+            <div class="hud-stats" id="hud-stats"></div>
+            <div class="overlay-msg" id="overlay"><div class="box" id="overlay-box"></div></div>
+          </div>
+        </section>
+        <aside class="right">
+          <div class="tabs">
+            <button data-tab="steps" class="active">建模步骤</button>
+            <button data-tab="events">事件流</button>
+            <button data-tab="detail">详情</button>
+          </div>
+          <div class="tab-body" id="tab-steps"></div>
+          <div class="tab-body hidden" id="tab-events"></div>
+          <div class="tab-body hidden" id="tab-detail"></div>
+        </aside>
+      </main>
+      <footer class="statusbar">
+        <span id="st-log" class="grow"></span>
+        <span id="st-right"></span>
+      </footer>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

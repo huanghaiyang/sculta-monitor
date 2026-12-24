@@ -1,0 +1,21 @@
+{
+  "sculta_dir": "<path-to-sculta-install>",
+  "sculta_exe": "<path-to-sculta-install>/sculta.exe",
+  "sculta_mcp_exe": "<path-to-sculta-install>/sculta-mcp.exe",
+  "watch_roots": [
+    "<path-to-watch-root>",
+    "workspace"
+  ],
+  "host": "127.0.0.1",
+  "port": 47810,
+  "poll_interval_ms": 40,
+  "session_gap_ms": 120000,
+  "data_dir": "logs",
+  "web_dir": "web/dist",
+  "mcp_journal_dirs": ["logs/mcp"],
+  "max_artifact_bytes": 67108864,
+  "max_events_memory": 30000,
+  "exe_names": ["sculta.exe", "sculta-mcp.exe"],
+  "auto_watch_output_dirs": true,
+  "file_stable_ms": 120
+}

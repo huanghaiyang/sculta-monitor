@@ -1,0 +1,23 @@
+[package]
+name = "sculta-monitor"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "sculta-monitor"
+path = "src/main.rs"
+
+[dependencies]
+sculta-watch = { path = "../sculta-watch" }
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+clap.workspace = true
+chrono.workspace = true
+
+# 桌面界面：GPUI（原生面板）+ wry/WebView2（内嵌 Three.js 控制台）
+gpui = "0.3.0"
+gpui_platform = "0.3.0"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+wry = "0.58"

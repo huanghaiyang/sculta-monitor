@@ -1,0 +1,30 @@
+# Rust build artifacts
+target/
+
+# Node / web build artifacts
+web/node_modules/
+web/dist/
+
+# Runtime logs and artifacts
+logs/
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Local config (contains absolute paths)
+config.json
+
+# Cargo local mirror config
+.cargo/
+
+# Vendored crate local metadata (cargo-generated, not source)
+vendor/**/.cargo_vcs_info.json
+vendor/**/.cargo-ok
+vendor/**/Cargo.toml.orig
+
+# Runtime logs and artifacts
+logs/
