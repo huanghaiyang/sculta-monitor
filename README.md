@@ -20,6 +20,7 @@
 | 实时 | 所有状态变化即事件：`caller_seen / call_started / call_finished / script_snapshot / model_version / artifact / mcp_instance / mcp_call / file_changed / monitor_started / monitor_stopped`，经 WebSocket 推送 |
 | 多监控端 | `GET /ws`：每个连接收到 `hello`（完整状态）+ 后续 `event` 帧（广播滞后时发 `resync` 全量快照）；`/api/state` 的 `monitor.ws_clients` 实时显示当前监控端数量。可同时开任意多个浏览器标签页 / 窗口 / 自写 WS 客户端 / 桌面窗口 |
 | 桌面窗口 | CPUI 原生窗口（CPU 渲染即时模式 UI，窗口层非 Web）：左侧 580 px 原生面板——事件流 + 详情面板（点击事件看指标/命令行/输出/MCP 调用/脚本，选中 `model_version` 时显示归档的 4 视角预览 PNG），顶栏显示端口/监控端数/调用/模型计数与「暂停/恢复」「导出报告」「浏览器」按钮；右侧内嵌 WebView2 显示 Three.js 控制台（OrbitControls、版本回放、自动旋转、截图、预览图/蓝图/脚本）。`request_repaint_after(250 ms)` 实现 4 Hz 轮询实时刷新（空闲不重绘），WebView2 不可用时右侧降级为提示 + 浏览器打开按钮 |
+| 应用图标 | 统一的「青色线框立方体 + 脉冲波形」图标（`assets/icon.ico` 多尺寸 16–256 + `assets/icon.png` 512 透明圆角）：① exe 内嵌图标与版本信息（`assets/app.rc`，`crates/sculta-monitor/build.rs` 用 Windows SDK `rc.exe` 编译成 `.res` 后链接进 `sculta-monitor.exe`，资源管理器/任务栏/固定到开始屏幕都显示）；② 运行时窗口图标 `Options::icon(Bitmap::from_png(icon.png))`（标题栏 + 任务栏）；③ Web 控制台 favicon（`web/public/favicon.ico|png`，浏览器标签页） |
 | 日志与归档 | 结构化 JSONL 事件日志（按天）、产物归档（GLB/PNG/SVG/脚本/TXT）、MCP journal、`monitor.log`、Markdown 报告导出（CLI `export`、HTTP `/api/report.md`、桌面端/控制台按钮） |
 | 控制 | `POST /api/control {"action":"pause|resume|toggle"}` 暂停/恢复采集 |
 
@@ -81,7 +82,7 @@ sculta-monitor open                      用默认浏览器打开控制台
 
 ```
 D:\sgames\sculta-monitor
-├─ Cargo.toml                  workspace（members: sculta-watch / sculta-monitor；无 vendor、无 patch，exclude=[".probe"]）
+├─ Cargo.toml                  workspace（members: sculta-watch / sculta-monitor；无 vendor、无 patch）
 ├─ config.json                 运行配置（见 §6）
 ├─ crates\
 │  ├─ sculta-watch\            核心库（无 UI 依赖）
@@ -102,15 +103,21 @@ D:\sgames\sculta-monitor
 │  │     └─ lib.rs
 │  └─ sculta-monitor\          二进制（CLI + CPUI 桌面窗口）
 │     ├─ Cargo.toml            依赖 cpui = "=0.4.2"；Windows 目标依赖 wry = "0.58"（WebView2 内嵌）
+│     ├─ build.rs              Windows(MSVC) 构建脚本：用 rc.exe 编译 assets\app.rc → 链接进 exe（图标 + 版本信息）
 │     └─ src\{main.rs, ui.rs, embed.rs}
-│        ├─ main.rs            CLI（ui / daemon / run / mcp / export / status / open）+ cpui::run 入口
+│        ├─ main.rs            CLI（ui / daemon / run / mcp / export / status / open）+ cpui::run 入口（Options::icon 设置窗口图标）
 │        ├─ ui.rs              MonitorApp（impl cpui::App）：左侧 580 px 原生面板（顶栏/事件列表/详情/预览图）+ 4 Hz 重绘
 │        └─ embed.rs           WebEmbed：以 CPUI 窗口（HasWindowHandle）为父窗口挂载 wry WebView2 并同步 bounds
+├─ assets\                     应用图标与 Windows 资源
+│  ├─ icon.ico                 多尺寸图标（16/24/32/48/64/128/256），exe 内嵌 + 窗口/任务栏 + favicon 共用
+│  ├─ icon.png                 512×512 透明圆角 PNG（CPUI 窗口图标 Options::icon 用）
+│  └─ app.rc                   Windows 资源脚本：1 ICON "icon.ico" + VERSIONINFO（ProductName=Sculta Monitor，0.1.0）
 ├─ web\                        Vite + TypeScript + Three.js 控制台
-│  ├─ index.html              三栏骨架（顶栏 / 调用者侧栏 / 3D 视口 / 建模步骤·事件流·详情）
+│  ├─ public\{favicon.ico, favicon.png}   浏览器标签页图标（Vite 构建时复制到 web\dist）
+│  ├─ index.html              三栏骨架（顶栏 / 调用者侧栏 / 3D 视口 / 建模步骤·事件流·详情）+ favicon link
 │  └─ src\{api.ts, viewer.ts, main.ts, style.css}
 ├─ scripts\{caller-sample.mjs, concurrent-sample.mjs, ws-client.mjs}   端到端示例 / 并发压测校验 / WS 监控端脚本
-├─ docs\{screenshot-cpui.png, screenshot-live.png, screenshot-detail.png, screenshot-pause.png, screenshot-concurrent.png, sample-report.md}
+├─ docs\{screenshot-cpui.png, screenshot-live.png, screenshot-detail.png, screenshot-pause.png, screenshot-icon.png, screenshot-concurrent.png, sample-report.md}
 ├─ logs\                       运行数据目录（见 §5）
 └─ config.json
 ```
@@ -220,6 +227,7 @@ logs\
 - **调试**：`SCULTA_MONITOR_DEVTOOLS=1` 打开内嵌 WebView2 的 devtools。
 - **CPUI 下保留的旧功能**：点击行查看详情、模型版本详情 + 归档 PNG 预览、暂停/恢复（`POST /api/control` 并写 `monitor_stopped` 事件）、导出报告（写 `logs\report-YYYYMMDD-HHMMSS.md` + `monitor.log` 记录 `报告已导出: …`）、浏览器打开、WM_CLOSE 关闭窗口即优雅退出（`monitor.log` 记录 `界面关闭，监控器退出`，内置 HTTP/WS 服务一起退出）。
 - **DPI**：窗口尺寸与鼠标坐标为逻辑像素（CPUI 内部处理缩放）。已在 150% DPI（3840×2160 屏，1600×940 窗口物理 2422×1466，最大化 3862×2110）实测布局与中文渲染正常。
+- **应用图标**：`Options::icon(Bitmap::from_png(include_bytes!("../../../assets/icon.png")))` 设置标题栏与任务栏图标（cpui 内部转成 `winit::window::Icon` 传给 `with_window_icon`）；exe 文件本身的图标与版本信息由 `build.rs` 调用 Windows SDK 的 `rc.exe`（先查环境变量 `RC`，再查 PATH，再查 `Windows Kits\10\bin\<版本>\x64\rc.exe` 取最高版本）把 `assets/app.rc` 编译为 `app.res` 后用 `cargo:rustc-link-arg-bins` 链接；找不到 `rc.exe` 或非 MSVC 目标时只打印 `cargo:warning` 并跳过，不影响编译（窗口图标仍生效）。Web 控制台在 `web/index.html` 引入 `/favicon.ico`、`/favicon.png` 与 `apple-touch-icon`（源文件在 `web/public/`，Vite 构建时复制进 `web/dist/`，`server.rs` 静态服务已能返回 `image/x-icon` / `image/png`）。
 
 ---
 
@@ -260,6 +268,7 @@ node scripts\concurrent-sample.mjs http://127.0.0.1:47810 --passive=6
 - **暂停 / 恢复 / 导出**：点顶栏「暂停」→ `GET /api/health` `paused=true`、徽标变橙色「已暂停」、按钮变「恢复」、列表出现 `monitor_stopped 监控已暂停`（截图 `docs/screenshot-pause.png`）；点「恢复」→ `paused=false`；点「导出报告」→ 写出 `logs\report-20261224-101158.md`（11 861 B），`monitor.log` 记录 `报告已导出: …`。
 - **多监控端**：内嵌 WebView2 控制台 + 2 个 `node scripts\ws-client.mjs ws://127.0.0.1:47810/ws 45 cpui-viewer-A/B` 并发 = 顶栏「监控端 3」、`/api/state` `ws_clients=3`（并发期间另一轮观察到 5，见 `docs/screenshot-concurrent.png`）；每个 WS 连接都收到 `hello` + 事件流。
 - **优雅退出**：向主窗口 `PostMessage(WM_CLOSE)` → `cpui::run` 返回 → `monitor.log` 写入 `界面关闭，监控器退出`，进程退出、47810 端口释放、stdout/stderr 0 字节（无 panic）。
+- **应用图标**：`cargo build -p sculta-monitor` 0 warning（build.rs 找到 `Windows Kits\10\bin\10.0.22621.0\x64\rc.exe` 编译 `app.rc` → `target\debug\build\sculta-monitor-*\out\app.res` 112 956 B 并链接进 exe）；`[System.Drawing.Icon]::ExtractAssociatedIcon(exe)` 提取到自定义图标，`FileVersionInfo` 读出 `ProductName=Sculta Monitor`、`FileDescription=Sculta Monitor - Realtime Modeling Monitor`、`FileVersion=0.1.0`；CPUI 窗口标题栏显示新图标（截图 `docs/screenshot-icon.png`），WebView2 控制台仍正常连接（顶栏「监控端 1」）；`GET /favicon.ico` → 200 `image/x-icon` 111 924 B、`GET /favicon.png` → 200 `image/png` 36 954 B，`web/dist/index.html` 含三条 favicon link；`WM_CLOSE` 优雅退出正常。
 
 ---
 

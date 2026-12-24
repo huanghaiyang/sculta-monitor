@@ -1,0 +1,27 @@
+// sculta-monitor Windows 资源脚本：应用图标 + 版本信息（由 crates/sculta-monitor/build.rs 用 rc.exe 编译并链接进 exe）
+1 ICON "icon.ico"
+
+1 VERSIONINFO
+FILEVERSION 0,1,0,0
+PRODUCTVERSION 0,1,0,0
+FILEOS 0x40004
+FILETYPE 0x1
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "080404b0"
+    BEGIN
+      VALUE "CompanyName", "sculta-monitor"
+      VALUE "FileDescription", "Sculta Monitor - Realtime Modeling Monitor"
+      VALUE "FileVersion", "0.1.0"
+      VALUE "InternalName", "sculta-monitor"
+      VALUE "OriginalFilename", "sculta-monitor.exe"
+      VALUE "ProductName", "Sculta Monitor"
+      VALUE "ProductVersion", "0.1.0"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0804, 1200
+  END
+END

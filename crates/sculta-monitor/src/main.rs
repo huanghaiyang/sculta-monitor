@@ -173,6 +173,14 @@ fn run_ui(cfg: Config) {
         .appearance(Appearance::Dark)
         .theme(dark)
         .centered();
+    // 窗口标题栏 / 任务栏图标：与 exe 内嵌图标同一份 assets\icon.png（CPUI Options::icon → winit window_icon）
+    let options = match cpui::Bitmap::from_png(include_bytes!("../../../assets/icon.png")) {
+        Ok(icon) => options.icon(icon),
+        Err(e) => {
+            eprintln!("sculta-monitor: 应用图标解码失败（忽略）: {e}");
+            options
+        }
+    };
     let app = ui::MonitorApp::new(engine.clone(), url);
     if let Err(e) = cpui::run(options, app) {
         eprintln!("CPUI 窗口启动失败: {e}");
