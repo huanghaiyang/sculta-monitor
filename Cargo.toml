@@ -1,13 +1,6 @@
 [workspace]
 resolver = "2"
 members = ["crates/sculta-watch", "crates/sculta-monitor"]
-exclude = [".probe"]
-
-# gpui-macros 0.3.0 使用了尚未稳定的 str::trim_prefix（stable 工具链编译失败），
-# 在 vendor/gpui-macros 里替换为 strip_prefix 等价写法。
-[patch.crates-io]
-gpui-macros = { path = "vendor/gpui-macros" }
-gpui = { path = "vendor/gpui" }
 
 [workspace.package]
 version = "0.1.0"

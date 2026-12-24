@@ -15,9 +15,9 @@ tokio.workspace = true
 clap.workspace = true
 chrono.workspace = true
 
-# 桌面界面：GPUI（原生面板）+ wry/WebView2（内嵌 Three.js 控制台）
-gpui = "0.3.0"
-gpui_platform = "0.3.0"
+# 桌面界面：CPUI（CPU 渲染的原生即时模式 UI，无 GPU 依赖）
+cpui = "=0.4.2"
 
+# 右侧内嵌 Three.js 控制台：以 CPUI 窗口的原生 HWND 为父窗口挂载 WebView2
 [target.'cfg(target_os = "windows")'.dependencies]
 wry = "0.58"

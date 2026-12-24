@@ -1,11 +1,11 @@
 //! sculta-monitor：Sculta 软件调用与建模过程监控器
-//! Rust + GPUI 桌面面板 + Three.js（Vite）实时 3D 控制台，支持多调用者 / 多监控端并发。
+//! Rust + CPUI 桌面面板 + Three.js（Vite）实时 3D 控制台，支持多调用者 / 多监控端并发。
 
 mod embed;
 mod ui;
 
 use clap::{Parser, Subcommand};
-use gpui::{px, size, App, AppContext as _, Bounds, TaskExt as _, WindowBounds, WindowOptions};
+use cpui::{Appearance, BaseColor, Color, Options, Theme};
 use sculta_watch::{gateway, report, server, Config, Engine};
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
@@ -15,8 +15,8 @@ use std::time::Duration;
 #[command(
     name = "sculta-monitor",
     version,
-    about = "Sculta 软件调用与建模过程监控器（Rust + GPUI + Three.js + Vite）",
-    long_about = "监控 D:\\Sculta（sculta.exe / sculta-mcp.exe）的调用与建模过程：\n  · 被动发现进程调用 + 文件系统监控 + sculta-mcp journal 追踪（无需管理员权限）\n  · 网关 `run --` / MCP 代理 `mcp --` 可完整捕获 stdout/stderr/stdin/退出码\n  · 结构化日志 logs/events-YYYYMMDD.jsonl + GLB/PNG/SVG/脚本快照归档\n  · 实时 Three.js 3D 控制台（HTTP + WebSocket），支持多个监控端 / 多个调用者同时监控"
+    about = "Sculta 软件调用与建模过程监控器（Rust + CPUI + Three.js + Vite）",
+    long_about = "监控 D:\\Sculta（sculta.exe / sculta-mcp.exe）的调用与建模过程：\n  · 被动发现进程调用 + 文件系统监控 + sculta-mcp journal 追踪（无需管理员权限）\n  · 网关 `run --` / MCP 代理 `mcp --` 可完整捕获 stdout/stderr/stdin/退出码\n  · 结构化日志 logs/events-YYYYMMDD.jsonl + GLB/PNG/SVG/脚本快照归档\n  · 实时 Three.js 3D 控制台（HTTP + WebSocket），支持多个监控端 / 多个调用者同时监控\n  · 桌面窗口用 CPUI（CPU 渲染的原生即时模式 UI，无 GPU 依赖）绘制监控面板"
 )]
 struct Cli {
     /// 配置文件路径（默认 <项目根>/config.json）
@@ -28,7 +28,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Cmd {
-    /// 启动桌面窗口（默认）：GPUI 原生面板 + 内嵌 Three.js 控制台
+    /// 启动桌面窗口（默认）：CPUI 原生面板 + 内嵌 WebView2 的 Three.js 控制台
     Ui,
     /// 无界面运行：仅采集与 HTTP/WS 服务（Ctrl+C 退出，适合后台常驻）
     Daemon {
@@ -160,27 +160,24 @@ fn run_ui(cfg: Config) {
     let port = if bound == 0 { cfg.port } else { bound };
     let url = format!("http://{}:{}/", cfg.host, port);
 
-    let e_quit = engine.clone();
-    let e_view = engine.clone();
-    let url_view = url.clone();
-
-    gpui_platform::application().run(move |cx: &mut App| {
-        cx.on_app_quit(move |_cx| {
-            e_quit.shutdown.store(true, Ordering::Relaxed);
-            async {}
-        })
-        .detach();
-        let bounds = Bounds::centered(None, size(px(1560.), px(940.)), cx);
-        cx.open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                ..Default::default()
-            },
-            move |_window, cx| cx.new(|cx| ui::MonitorView::new(e_view.clone(), url_view.clone(), cx)),
-        )
-        .detach_and_log_err(cx);
-        cx.activate(true);
-    });
+    // CPUI：CPU 渲染的深色主题（无 GPU 上下文），窗口 1600×940 居中；
+    // 左侧 580px 原生面板 + 右侧 1020px 内嵌 Three.js 控制台
+    let dark = Theme::dark()
+        .with_base_color(BaseColor::Slate)
+        .with_accent(Color::hex(0x6fd3ff))
+        .with_font_size(13.0)
+        .with_radius(6.0);
+    let options = Options::new("Sculta Monitor — 实时建模监控")
+        .size(1600, 940)
+        .min_size(1100, 620)
+        .appearance(Appearance::Dark)
+        .theme(dark)
+        .centered();
+    let app = ui::MonitorApp::new(engine.clone(), url);
+    if let Err(e) = cpui::run(options, app) {
+        eprintln!("CPUI 窗口启动失败: {e}");
+        engine.log_own(&format!("CPUI 窗口启动失败: {e}"));
+    }
     engine.shutdown.store(true, Ordering::Relaxed);
     engine.log_own("界面关闭，监控器退出");
 }

@@ -1,10 +1,10 @@
 # sculta-monitor
 
-独立的 **Rust + GPUI + Three.js + Vite** 桌面监控软件，用于监控 `D:\Sculta`（`sculta.exe` 0.4.7 / `sculta-mcp.exe`）的**软件调用与建模过程**：
-实时采集调用与模型版本、落结构化日志，并在桌面窗口（GPUI 原生面板 + 内嵌 WebView2 的 Three.js 3D 控制台）或任意浏览器中**实时显示建模过程**；HTTP/WebSocket 服务支持**多个调用者同时被监控、多个监控端同时订阅**。
+独立的 **Rust + CPUI + Three.js + Vite** 桌面监控软件，用于监控 `D:\Sculta`（`sculta.exe` 0.4.7 / `sculta-mcp.exe`）的**软件调用与建模过程**：
+实时采集调用与模型版本、落结构化日志，并在桌面窗口（CPUI 原生面板 + 内嵌 WebView2 的 Three.js 3D 控制台）或任意浏览器中**实时显示建模过程**；HTTP/WebSocket 服务支持**多个调用者同时被监控、多个监控端同时订阅**。
 
 > 本项目是全新独立工程（`D:\sgames\sculta-monitor`），没有修改或二次开发 `D:\sgames\sculta-plugin`。
-> 界面截图见 [`docs/screenshot-ui.png`](docs/screenshot-ui.png)（单调用者）与 [`docs/screenshot-concurrent.png`](docs/screenshot-concurrent.png)（多调用者并发 + 多监控端实时监控），样例报告见 [`docs/sample-report.md`](docs/sample-report.md)。
+> 桌面窗口层使用 **CPUI 0.4.2**（CPU 渲染的即时模式 UI，crates.io 原版，无需 vendor 补丁）；界面截图见 [`docs/screenshot-cpui.png`](docs/screenshot-cpui.png)（CPUI 桌面端：原生事件流 + 内嵌 Three.js 控制台实时建模视图）、[`docs/screenshot-live.png`](docs/screenshot-live.png)（“运行中”调用 + 3D 实时刷新 + 多监控端）、[`docs/screenshot-detail.png`](docs/screenshot-detail.png)（事件详情 + 归档预览 PNG）、[`docs/screenshot-concurrent.png`](docs/screenshot-concurrent.png)（多调用者并发 + 多监控端实时监控），样例报告见 [`docs/sample-report.md`](docs/sample-report.md)。
 
 ---
 
@@ -19,7 +19,7 @@
 | 版本链 | 同一调用者内自动串链：`step`、`prev_id`、`delta`（Δ顶点/Δ三角面/Δ体积）、脚本快照（`.sculta` 源码）、预览图（`--render` PNG）、蓝图（`--draw` SVG） |
 | 实时 | 所有状态变化即事件：`caller_seen / call_started / call_finished / script_snapshot / model_version / artifact / mcp_instance / mcp_call / file_changed / monitor_started / monitor_stopped`，经 WebSocket 推送 |
 | 多监控端 | `GET /ws`：每个连接收到 `hello`（完整状态）+ 后续 `event` 帧（广播滞后时发 `resync` 全量快照）；`/api/state` 的 `monitor.ws_clients` 实时显示当前监控端数量。可同时开任意多个浏览器标签页 / 窗口 / 自写 WS 客户端 / 桌面窗口 |
-| 桌面窗口 | GPUI 原生窗口：左侧原生事件流 + 详情面板（点击事件看指标/命令行/输出/MCP 调用/脚本），右侧内嵌 WebView2 显示 Three.js 控制台（OrbitControls、版本回放、自动旋转、截图、预览图/蓝图/脚本） |
+| 桌面窗口 | CPUI 原生窗口（CPU 渲染即时模式 UI，窗口层非 Web）：左侧 580 px 原生面板——事件流 + 详情面板（点击事件看指标/命令行/输出/MCP 调用/脚本，选中 `model_version` 时显示归档的 4 视角预览 PNG），顶栏显示端口/监控端数/调用/模型计数与「暂停/恢复」「导出报告」「浏览器」按钮；右侧内嵌 WebView2 显示 Three.js 控制台（OrbitControls、版本回放、自动旋转、截图、预览图/蓝图/脚本）。`request_repaint_after(250 ms)` 实现 4 Hz 轮询实时刷新（空闲不重绘），WebView2 不可用时右侧降级为提示 + 浏览器打开按钮 |
 | 日志与归档 | 结构化 JSONL 事件日志（按天）、产物归档（GLB/PNG/SVG/脚本/TXT）、MCP journal、`monitor.log`、Markdown 报告导出（CLI `export`、HTTP `/api/report.md`、桌面端/控制台按钮） |
 | 控制 | `POST /api/control {"action":"pause|resume|toggle"}` 暂停/恢复采集 |
 
@@ -27,7 +27,7 @@
 
 ## 2. 快速开始
 
-环境要求：Windows 10/11（WebView2 Runtime 已随系统安装）、Rust stable（实测 1.99.1）、Node.js ≥ 20（实测 v22）、`D:\Sculta\sculta.exe` 与 `sculta-mcp.exe`。
+环境要求：Windows 10/11（右侧内嵌 3D 控制台依赖 Microsoft Edge WebView2 Runtime，Win11 自带；缺失时仍可用 CPUI 原生面板并点「浏览器」打开）、Rust stable（实测 1.99.1）、Node.js ≥ 20（实测 v22）、`D:\Sculta\sculta.exe` 与 `sculta-mcp.exe`。CPUI 是 CPU 渲染的即时模式 UI，不依赖 GPU/图形驱动。
 
 ```powershell
 cd D:\sgames\sculta-monitor
@@ -40,7 +40,7 @@ cargo build            # 产物 target\debug\sculta-monitor.exe
 cd web; npm install; npm run build; cd ..
 
 # 3) 启动
-.\target\debug\sculta-monitor.exe            # 桌面窗口模式（GPUI + 内嵌 WebView2，默认 http://127.0.0.1:47810/）
+.\target\debug\sculta-monitor.exe            # 桌面窗口模式（CPUI 原生面板 + 内嵌 WebView2，默认 http://127.0.0.1:47810/）
 .\target\debug\sculta-monitor.exe daemon     # 纯后台守护进程（无窗口），浏览器打开 http://127.0.0.1:47810/
 .\target\debug\sculta-monitor.exe daemon --open   # 守护进程 + 打开默认浏览器
 ```
@@ -81,7 +81,7 @@ sculta-monitor open                      用默认浏览器打开控制台
 
 ```
 D:\sgames\sculta-monitor
-├─ Cargo.toml                  workspace（含 [patch.crates-io] gpui / gpui-macros → vendor/，exclude=[".probe"]）
+├─ Cargo.toml                  workspace（members: sculta-watch / sculta-monitor；无 vendor、无 patch，exclude=[".probe"]）
 ├─ config.json                 运行配置（见 §6）
 ├─ crates\
 │  ├─ sculta-watch\            核心库（无 UI 依赖）
@@ -100,14 +100,17 @@ D:\sgames\sculta-monitor
 │  │     ├─ report.rs          Markdown 报告渲染
 │  │     ├─ server.rs          axum：HTTP API + /ws + 静态 web\dist
 │  │     └─ lib.rs
-│  └─ sculta-monitor\          二进制（CLI + 桌面窗口）
+│  └─ sculta-monitor\          二进制（CLI + CPUI 桌面窗口）
+│     ├─ Cargo.toml            依赖 cpui = "=0.4.2"；Windows 目标依赖 wry = "0.58"（WebView2 内嵌）
 │     └─ src\{main.rs, ui.rs, embed.rs}
+│        ├─ main.rs            CLI（ui / daemon / run / mcp / export / status / open）+ cpui::run 入口
+│        ├─ ui.rs              MonitorApp（impl cpui::App）：左侧 580 px 原生面板（顶栏/事件列表/详情/预览图）+ 4 Hz 重绘
+│        └─ embed.rs           WebEmbed：以 CPUI 窗口（HasWindowHandle）为父窗口挂载 wry WebView2 并同步 bounds
 ├─ web\                        Vite + TypeScript + Three.js 控制台
 │  ├─ index.html              三栏骨架（顶栏 / 调用者侧栏 / 3D 视口 / 建模步骤·事件流·详情）
 │  └─ src\{api.ts, viewer.ts, main.ts, style.css}
-├─ vendor\gpui, vendor\gpui-macros    gpui 0.3.0 的 stable 工具链补丁（见 §7）
 ├─ scripts\{caller-sample.mjs, concurrent-sample.mjs, ws-client.mjs}   端到端示例 / 并发压测校验 / WS 监控端脚本
-├─ docs\{screenshot-ui.png, screenshot-concurrent.png, sample-report.md}
+├─ docs\{screenshot-cpui.png, screenshot-live.png, screenshot-detail.png, screenshot-pause.png, screenshot-concurrent.png, sample-report.md}
 ├─ logs\                       运行数据目录（见 §5）
 └─ config.json
 ```
@@ -133,7 +136,7 @@ D:\sgames\sculta-monitor
    ▼
  store.rs    ── apply(事件) → 更新内存 → 追加 logs\events-YYYYMMDD.jsonl → tokio broadcast → WS 各监控端
  server.rs   ── axum：/api/* + /ws + web\dist 静态文件
-   ├─ 桌面窗口 ui.rs（GPUI 原生面板，250 ms 轮询 store，即时刷新）+ embed.rs（WebView2 嵌入 /ws 控制台）
+   ├─ 桌面窗口 ui.rs（CPUI 原生面板，250 ms 轮询 store 即时刷新）+ embed.rs（WebView2 子窗口嵌入 /ws 控制台）
    └─ 浏览器（可多个）／任意 WS 客户端
 ```
 
@@ -205,15 +208,18 @@ logs\
 
 ---
 
-## 7. 关于 `vendor/` 里的 gpui 补丁
+## 7. 关于 CPUI 桌面窗口层（`ui.rs` / `embed.rs`）
 
-`gpui 0.3.0`（crates.io）在 Rust stable 1.99.1 上无法直接编译：
-1. `gpui-macros` 的 `derive_inspector_reflection.rs` 使用了尚未稳定的 `str::trim_prefix` → 改为 `strip_prefix(' ').unwrap_or(&line)`；
-2. `gpui` 的 `src/app.rs` 使用了尚未稳定的 `std::mem::DropGuard`（4 处 E0658）→ 在文件末尾加了本地等价的 `DropGuard<T, F>` 实现（含 `Deref/DerefMut` 与 `Drop` 回调）。
+桌面窗口层已从 GPUI 换成 **CPUI 0.4.2**（crates.io 原版，`cpui = "=0.4.2"`，无 vendor、无 `[patch.crates-io]`）：
 
-因此把两个 crate 从 cargo registry 复制到 `vendor/gpui`、`vendor/gpui-macros` 打补丁，并在根 `Cargo.toml` 中用 `[patch.crates-io]` 指向它们。升级工具链后（这些 API 稳定后）可以直接去掉 vendor 与 patch。
-
-WebView2 嵌入方式：`wry 0.58` 的 `build_as_child(&window)`（GPUI 的 `Window` 实现了 `raw_window_handle::HasWindowHandle`），在 GPUI `canvas` 的 prepaint 回调里读取布局矩形，首次创建 WebView2 子窗口、后续 `set_bounds` 随窗口缩放同步；创建失败会在右侧显示降级提示并提供「在浏览器中打开控制台」。
+- **为什么换**：`gpui 0.3.0`（crates.io）在 Rust stable 上无法直接编译，需要把 `gpui` / `gpui-macros` 复制到 `vendor/` 打两处 stable 兼容补丁（`str::trim_prefix`、`std::mem::DropGuard`）；换用 CPUI 后依赖回到 crates.io 原版，仓库里不再有 vendor 目录。
+- **CPUI 是什么**：CPU 渲染的即时模式 UI 库。应用实现 `cpui::App` 的 `fn ui(&mut self, ui: &mut cpui::Ui<'_>)`，入口是 `cpui::run(Options, app)`（窗口 1600×940、最小 1100×620、深色 Slate 主题 + `#6fd3ff` 强调色、`centered()`；标题 `Sculta Monitor — 实时建模监控`）。不依赖 GPU，Win32 窗口 + 软件光栅化；CJK 文字走系统字体回退，无需额外字体配置。
+- **界面结构**（`crates/sculta-monitor/src/ui.rs`，`MonitorApp`）：左侧 580 px 原生面板 = 顶栏（`SCULTA MONITOR` + 监控中/已暂停徽标 + 端口/监控端/调用/模型计数 + 暂停·恢复 / 导出报告 / 浏览器按钮）+ 事件列表（`ui.list` + `ui.canvas` 自绘行：时间、彩色事件徽标、标题、副标题，`fit_text` 用 `Painter::measure` 二分截断加省略号；`active_calls()` 的“运行中”行绿色徽标置顶，其后为 `recent_events(160)` 倒序；行 `clicked()` 选中）+ 底部详情面板（`detail_lines()` 渲染指标 / 命令行 / 输出 / MCP 调用 / 脚本；选中 `model_version` 且归档里有预览 PNG 时，用 `Bitmap::from_png` 解码后 `ui.image` 显示 4 视角预览图并附文件名）+ 底部状态行。
+- **实时刷新**：`MonitorApp` 每帧末尾 `ui.request_repaint_after(Duration::from_millis(250))`，即 4 Hz 轮询内存中的 `Engine`/`Store`（`engine.shutdown` 置位时 `ui.quit()`）；空闲不重绘，CPU 占用低。发现新事件后刷新列表/计数/详情预览缓存（`previews: HashMap<String, Option<Bitmap>>`）。
+- **WebView2 嵌入**（`embed.rs`）：`cpui::Ui` 实现了 `cpui::raw_window_handle::HasWindowHandle`（与 wry 用的 `raw-window-handle 0.6` 同版本），所以 `wry 0.58` 的 `WebViewBuilder::new().with_url(url).with_devtools(debug).build_as_child(&*ui)` 可直接以 CPUI 窗口为父窗口创建 `WRY_WEBVIEW` 子窗口；`embed::sync(&mut self.web, &*ui, 580, 0, w-580, h, url, debug)` 每帧把 WebView2 的 bounds 同步到右侧区域（首次创建、后续 `set_bounds`）。创建失败时 `WebEmbed.failed/error` 记录原因，右侧改用 CPUI 原生绘制降级提示：「内嵌 3D 控制台不可用」+ 错误信息 + URL + 「在浏览器中打开控制台」按钮。非 Windows 目标不依赖 wry，直接走该降级分支。
+- **调试**：`SCULTA_MONITOR_DEVTOOLS=1` 打开内嵌 WebView2 的 devtools。
+- **CPUI 下保留的旧功能**：点击行查看详情、模型版本详情 + 归档 PNG 预览、暂停/恢复（`POST /api/control` 并写 `monitor_stopped` 事件）、导出报告（写 `logs\report-YYYYMMDD-HHMMSS.md` + `monitor.log` 记录 `报告已导出: …`）、浏览器打开、WM_CLOSE 关闭窗口即优雅退出（`monitor.log` 记录 `界面关闭，监控器退出`，内置 HTTP/WS 服务一起退出）。
+- **DPI**：窗口尺寸与鼠标坐标为逻辑像素（CPUI 内部处理缩放）。已在 150% DPI（3840×2160 屏，1600×940 窗口物理 2422×1466，最大化 3862×2110）实测布局与中文渲染正常。
 
 ---
 
@@ -222,7 +228,7 @@ WebView2 嵌入方式：`wry 0.58` 的 `build_as_child(&window)`（GPUI 的 `Win
 - `cargo build`（0 warning）与 `npm run build` 通过；三端（daemon / 桌面窗口 / 网关 / MCP 代理）实测：
 - **多监控端**：同时连 2 个 WS 客户端，`hello` 中 `ws_clients` 分别为 1、2，两者收到完全一致的事件流（`call_started 4 · call_finished 4 · model_version 6 · artifact 14 · mcp_call 2 …`）。
 - **多调用者**：`scripts/caller-sample.mjs` 分别以 node 调用者（网关 3 个版本 + stdin 脚本）、`sculta-mcp · caller-sample`（MCP 代理 2 个版本）产生调用；直接运行 `sculta.exe` 的 pwsh 调用者被被动发现；三者模型版本链分别独立（`#1→#2→#3→#4`，prev/delta/预览/脚本/蓝图齐全）。
-- **实时桌面窗口**：启动 `sculta-monitor.exe` 后窗口正常弹出（`docs/screenshot-ui.png` 为实时截图）：左侧 GPUI 事件流、点击事件详情面板正常；右侧内嵌 WebView2 的 Three.js 视图实时加载模型，期间经网关新产生一次建模调用，界面在 3 秒内自动新增 `live2.glb` 模型卡片、切换视角并显示新几何体；`WM_CLOSE` 后进程优雅退出。
+- **实时桌面窗口**：桌面窗口层已从 GPUI 迁移到 CPUI 0.4.2（见 §7 与 §8.2）。当前版本启动 `sculta-monitor.exe` 后弹出 CPUI 原生窗口：左侧原生事件流、点击事件详情面板与归档预览、暂停/恢复/导出报告按钮全部可用；右侧内嵌 WebView2 的 Three.js 视图实时加载模型。早期 GPUI 版本已同步完成同一轮实测（多调用者并发实时入列、3D 视图实时切换、`WM_CLOSE` 优雅退出），CPUI 版复测数据见 §8.2。
 - **CLI**：`status`、`export --out`（Markdown 报告含调用者表 / 调用表 / 模型版本链表 / 脚本）、`open` 均可用。
 - **产物**：`logs\events-20261223.jsonl` 与 `logs\artifacts\` 为本次实测留下的样例数据（打开即可看到历史模型）。
 
@@ -238,11 +244,22 @@ node scripts\concurrent-sample.mjs http://127.0.0.1:47810 --passive=6
 |---|---|---|
 | 第 1 轮 | **PASS** | 13 个受控版本链各自独立（node 侧 step `1→2→3`，MCP 侧 `1→2`，`prev_id` 连续，`caller_id` 零串扰）；被动样本 6/6 捕获；结束后 `active_calls=0` |
 | 第 2 轮（清空重建 `out-concurrent` 目录） | **PASS** | 触发 fsmon 自愈：`monitor.log` 记录「watch 目录失效（被删除或重建）→（重新）挂载 watch … · 回扫最近 20s 文件」；无重复模型，新一轮 13 个受控版本 + 6/6 被动样本准确落账 |
-| 第 3 轮（桌面窗口 + 2 个 WS 客户端并发观测，`CONC_STEP_MS=700` 放慢节奏抓图） | **PASS** | `ws_clients` 实时显示 1→3（UI 内嵌 WebView + ws-A + ws-B）；两 WS 客户端均收到 `hello`；窗口截图 `docs/screenshot-concurrent.png` 显示「进行中 1」、调用者 43、多个并发调用者各自版本链实时入列，右侧 3D 视图实时切换 |
+| 第 3 轮（桌面窗口 + 2 个 WS 客户端并发观测，`CONC_STEP_MS=700` 放慢节奏抓图） | **PASS** | `ws_clients` 实时显示 1→3（UI 内嵌 WebView + ws-A + ws-B）；两 WS 客户端均收到 `hello`；窗口实时显示多个并发调用者各自版本链入列、右侧 3D 视图实时切换（该轮为 GPUI 版截图，`docs/screenshot-concurrent.png` 现为 CPUI 版并发截图，见 §8.2） |
 
 - **被动发现**：`poll_interval_ms=40` + Toolhelp32 快照后，存活 155–261 ms 的直连 `sculta.exe` 连续两轮共 **12/12** 捕获（优化前 150 ms 全量 refresh 为 5/8）。
 - **目录重建回归**：优化过程中发现并修复了一个真实缺陷——watch 目录被整体删除后重建时，旧 watch 句柄失效且缓存了目录 key 导致后续文件全部漏记（第二轮 MCP/被动样本曾 0 落账）；现由 500 ms 目录健康检查（卷序列号+文件索引身份戳）+ 自动重挂 + 20 s 回扫兜底，第二轮起恢复 100%。
 - **MCP 调用者去重**：`on_mcp_instance` 改为使用网关上报的 `caller_id`（`SCULTA_MONITOR_CALLER` 显式命名时为 `env:<sha6>`），修复了「同一 MCP 代理会话被拆成 `mcp:<instance>` + `env:<sha6>` 两个调用者（前者 0 模型）」的问题；干净日志重跑 `caller-sample` + 两轮 `concurrent-sample` 后：13 个调用者 / 34 次调用 / 44 个模型版本（6+26+12），MCP 调用者 0 模型行数为 0，样例报告 `docs/sample-report.md` 已用新数据重新导出。
+
+### 8.2 CPUI 迁移验收（GPUI → CPUI 0.4.2）
+
+- **编译**：`cargo build -p sculta-monitor` 0 warning（切换依赖后首次全量约 4 分 11 秒，含 winit / softbuffer / harfrust / cpui / wry；之后增量约 16 秒）。`crates/sculta-monitor/Cargo.toml` 只依赖 `cpui = "=0.4.2"` 与 Windows 目标 `wry = "0.58"`；根 `Cargo.toml` 已无 `[patch.crates-io]`，`vendor/gpui`、`vendor/gpui-macros` 已删除。
+- **启动与内嵌**：`sculta-monitor.exe` 弹出 CPUI 窗口（标题 `Sculta Monitor — 实时建模监控`，1600×940 逻辑像素，150% DPI 下物理 2422×1466），HTTP 47810 正常监听，`ws_clients=1`（内嵌 WebView2 已连上 WS）；`EnumChildWindows` 可见 `WRY_WEBVIEW` / `Chrome_WidgetWin_0` / `Chrome_RenderWidgetHostWin…` / `Intermediate D3D Window` 子窗口，bounds 与右侧区域一致（逻辑 580,0,1020,940）。主截图 `docs/screenshot-cpui.png`（3840×2160 屏最大化 3862×2110）。
+- **实时刷新（4 Hz）**：窗口开启时跑 `CONC_STEP_MS=450/500/600 node scripts\concurrent-sample.mjs http://127.0.0.1:47810 --passive=6`，脚本输出 `new_models=19 · active_calls=0 · 结果: PASS`；期间列表、顶栏计数（调用 34→49→64→79、模型 44→63→82→101）、监控端数与右侧 Web 控制台 3D 视图全部自动更新，无需任何手动刷新。
+- **“运行中”调用**：提交 324 次布尔切割的 `heavy_plate.sculta`（`sculta.exe eval --json --out heavy_plate.glb --render heavy_plate.png heavy_plate.sculta`，耗时约 9.5 秒，28 394 tris / 27 528 verts）；列表顶部固定显示绿色「运行中」行（`eval · node.exe · _slow.mjs`，副标题 `→ heavy_plate.glb, heavy_plate.png`），Web 控制台顶栏显示「进行中 1」并在 3D 视口实时渲染出穿孔板；截图 `docs/screenshot-live.png`（监控端 2：内嵌 WebView + 1 个 WS 查看端）。
+- **事件详情 + 归档预览**：点击 `model_version` 行 → 该行高亮，底部详情显示 `#12 c_0amnh0_pass_v6.glb · glb · mv_0044 · 1.4 KB · V 24 · T 12 · 尺寸 2.85×1×1 · 水密 — · 三角面/网格 12/1 · 材质 0`、Δ 指标（Δ顶点 0 / Δ三角面 +0 / Δ体积 — / Δ尺寸 0.37 × 0 × 0）与脚本预览（`part = box(2.85, 1, 1)`），右侧显示 4 视角归档预览 PNG 与文件名 `4c536c6764ac56e3.png`；截图 `docs/screenshot-detail.png`（1600×940 窗口）。
+- **暂停 / 恢复 / 导出**：点顶栏「暂停」→ `GET /api/health` `paused=true`、徽标变橙色「已暂停」、按钮变「恢复」、列表出现 `monitor_stopped 监控已暂停`（截图 `docs/screenshot-pause.png`）；点「恢复」→ `paused=false`；点「导出报告」→ 写出 `logs\report-20261224-101158.md`（11 861 B），`monitor.log` 记录 `报告已导出: …`。
+- **多监控端**：内嵌 WebView2 控制台 + 2 个 `node scripts\ws-client.mjs ws://127.0.0.1:47810/ws 45 cpui-viewer-A/B` 并发 = 顶栏「监控端 3」、`/api/state` `ws_clients=3`（并发期间另一轮观察到 5，见 `docs/screenshot-concurrent.png`）；每个 WS 连接都收到 `hello` + 事件流。
+- **优雅退出**：向主窗口 `PostMessage(WM_CLOSE)` → `cpui::run` 返回 → `monitor.log` 写入 `界面关闭，监控器退出`，进程退出、47810 端口释放、stdout/stderr 0 字节（无 panic）。
 
 ---
 
@@ -253,6 +270,8 @@ node scripts\concurrent-sample.mjs http://127.0.0.1:47810 --passive=6
 3. MCP 代理的调用归属依赖 `logs\mcp\*.jsonl` journal 轮询（120 ms）：产出文件落盘后最多等 1.5 s 等待归属，超时回退到目录最近调用。
 4. **同名同刻并发输出**：文件系统层只能看到「某路径落盘了」，pending 归属按登记先后 FIFO 消费；若两个调用者同一瞬间写同一输出路径，可能先到先得地归属到先登记者（各自不同输出路径/前缀时无此问题，见并发压测）。
 5. fsmon 的目录重建检测粒度 500 ms：重建后若立刻有文件写入且 20 s 回扫未覆盖（极端情况），可能漏 1 个版本；建议输出目录用独立子目录而不是整目录清空重建。
-6. 内嵌 WebView2 仅 Windows；其它平台会显示降级页（可用浏览器打开同一 URL）。
+6. 内嵌 WebView2 仅 Windows：其它平台不编译 wry，右侧由 CPUI 绘制降级提示（「内嵌 3D 控制台不可用」+ 错误 + URL +「在浏览器中打开控制台」按钮，可用浏览器打开同一 URL）。WebView2 依赖 Microsoft Edge WebView2 Runtime。
 7. 模型文件大小上限默认 64 MiB（`max_artifact_bytes`）；非 GLB/GLTF/STL 格式只归档模型文件、不做几何解析。
 8. 重新运行 `export` 或重启后从 `events-*.jsonl` 重放历史：会话重建按调用/模型/MCP 事件的时间分组（与当时在内存中的会话编号可能不同，但分组一致）。
+9. **CPUI 为 CPU 软渲染**（无 GPU 加速）：左侧原生面板全部由 CPU 光栅化，采用 4 Hz `request_repaint_after` 轮询 + 空闲不重绘；正常桌面尺寸开销低，超大窗口或把刷新调得更频繁时会占用更多 CPU。CPUI 版本锁定 `=0.4.2`（API 尚未稳定，升级需适配）。
+10. CPUI 本身跨平台，但目前只在 Windows 10/11 + 150% DPI（3840×2160 屏）实测过窗口、中文渲染、内嵌 WebView2 与鼠标点击；其它 DPI/平台的像素级布局未逐一验证。
